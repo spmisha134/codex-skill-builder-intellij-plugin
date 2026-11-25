@@ -137,6 +137,23 @@ src/main/kotlin/com/spmisha134/skillops/
     terminal/              # IntelliJ terminal launch and provider command construction
     ui/                    # Searchable provider session selection dialogs
 
+  memory/
+    model/                 # Read-only durable-memory records and scope metadata
+    discovery/              # Recognized-root reader with size and symlink limits
+    provider/codex/         # Codex memory artifact discovery
+    provider/claude/        # Claude auto-memory discovery
+    service/                # Multi-provider discovery orchestration
+    presentation/           # Bounded excerpts from saved memory guidance
+    ui/                     # Searchable, read-only explorer and source navigation
+
+  agentconfig/
+    model/                 # Agent, source, enforcement, and review-plan records
+    discovery/              # Local CLI version and native config source inspection
+    policy/                 # Narrow command prompt-reduction planner
+    io/                     # Local backups and atomic native configuration writes
+    service/                # Confirmed prompt-rule application
+    ui/                     # Compact overview and change review
+
 src/main/resources/
   META-INF/plugin.xml
   templates/
@@ -250,22 +267,57 @@ provider file formats to IntelliJ UI code.
 
 - `model/` contains pure resumable-session targets, provider session records, and
   discovery results. Models must not depend on IntelliJ, Swing, or filesystem I/O.
-- `discovery/` extracts provider metadata from local session files. It does not
-  launch terminals or render dialogs.
-- `service/` resolves the provider's local session root, filters sessions to the
-  current project, applies provider-specific parsing, and returns warnings with
-  usable results.
+- `discovery/` extracts provider metadata from local session files and reads the
+  bounded, non-symbolic Codex `models_cache.json` used for model choices. It does
+  not launch provider processes, access the network, launch terminals, or render
+  dialogs.
+- `service/` resolves the provider's local session root, applies provider-specific
+  parsing, and returns warnings with usable results. Resume discovery filters to
+  the current project; Codex and Claude fork discovery intentionally includes all
+  scanned local projects so a session can be forked into the current project.
+  Codex model-catalog orchestration selects locally cached models when available
+  and otherwise returns the built-in static fallback list.
 - `terminal/` owns provider command construction and IntelliJ terminal launching.
-  Codex uses `codex resume <session-id>`; Claude supports `claude --resume`,
-  `claude --continue`, the session picker, and named-session commands.
+  New sessions use the provider executable with selected model and permission
+  flags. Codex resumes with `codex resume <session-id>` and forks with
+  `codex fork --cd <target-project> <session-id>`; Claude supports
+  `claude --resume`, `claude --continue`, the session picker, named-session
+  commands, and `--fork-session`. Command builders translate provider-specific
+  permission models into native CLI flags without exposing command syntax to the UI.
 - `ui/` provides provider-specific searchable selection dialogs. Dialogs display
-  task, working directory, last activity, and the exact command, then delegate
-  execution to the terminal package.
+  task, working directory, last activity, permission choices, and the exact
+  command, then delegate execution to the terminal package. Fork dialogs
+  distinguish the source project and working directory from the current-project
+  target. Provider menus group New, Resume, and Fork under a Sessions submenu.
+  Provider-specific new-session dialogs collect only model and permission overrides
+  and launch from the project root. New, Resume, Fork, and Run Insights reuse
+  the editable model picker with Codex's local catalog or Claude's aliases,
+  supplemented by model IDs available in local session history.
 
 Both providers use the neutral `SessionResumeTarget` concept. Provider-specific
 session metadata remains in `CodexSession` or `ClaudeSession`; it must not be
 forced into a single provider-shaped model. Run Insights may create or pass a
 resume target, but it does not own session discovery or terminal behavior.
+
+### 5.10 `memory`
+
+Reads only provider-recognized persistent memory files for Codex and Claude Code.
+The provider adapters own root resolution and classification; the shared reader
+limits file size, rejects symbolic links, and confirms real paths stay inside a
+recognized memory root. The service combines provider results and non-fatal
+warnings. The presentation layer extracts short guidance excerpts from the
+stored Markdown. The UI supports search, filtering, refresh, and opening the
+complete source in IntelliJ. This feature never writes provider memory.
+
+### 5.11 `agentconfig`
+
+Inspects local Codex, Claude Code, and Gemini CLI availability and native source
+locations. `discovery/` is read-only; `policy/` produces reviewed native command
+and safety rules; `service/` applies only after explicit confirmation; and `io/`
+keeps exact-byte backups outside provider directories and replaces files
+atomically where the filesystem supports it. Multi-agent changes use source
+fingerprints, rollback, and a guarded revert operation. Provider settings remain
+the source of truth. The default-model editor changes only its allowlisted key.
 
 ## 6. Domain model
 

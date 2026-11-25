@@ -34,6 +34,7 @@ class ClaudeSessionFileScanner(
                             sizeBytes = Files.size(path),
                         )
                     }
+                    .filter { it.sizeBytes > 0 }
                     .sorted(compareByDescending(ClaudeSessionFile::lastModifiedMs))
                     .limit(normalized.maxSessionsToScan.toLong())
                     .toList()

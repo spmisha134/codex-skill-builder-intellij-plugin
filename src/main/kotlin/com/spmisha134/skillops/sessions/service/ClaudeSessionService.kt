@@ -20,9 +20,22 @@ class ClaudeSessionService(
         projectRoot: Path,
         settings: SkillOpsInsightsSettings,
         progress: RunInsightsProgress = RunInsightsProgress.NONE,
+    ): ClaudeSessionsResult = findSessions(projectRoot, settings, progress, restrictToProject = true)
+
+    fun findForkableSessions(
+        targetProjectRoot: Path,
+        settings: SkillOpsInsightsSettings,
+        progress: RunInsightsProgress = RunInsightsProgress.NONE,
+    ): ClaudeSessionsResult = findSessions(targetProjectRoot, settings, progress, restrictToProject = false)
+
+    private fun findSessions(
+        projectRoot: Path,
+        settings: SkillOpsInsightsSettings,
+        progress: RunInsightsProgress,
+        restrictToProject: Boolean,
     ): ClaudeSessionsResult {
         val scan = scanner.scan(settings)
-        val skills = skillCatalog.discoverClaude(projectRoot)
+        val skills = if (restrictToProject) skillCatalog.discoverClaude(projectRoot) else emptyList()
         val warnings = scan.warnings.toMutableList()
         var unrelated = 0
         val sessions = scan.files.mapIndexedNotNull { index, file ->
@@ -37,7 +50,7 @@ class ClaudeSessionService(
                     accumulator::accept,
                 )
             }
-            if (accumulator.belongsToProject() != true) {
+            if (restrictToProject && accumulator.belongsToProject() != true) {
                 unrelated++
                 return@mapIndexedNotNull null
             }
@@ -50,7 +63,9 @@ class ClaudeSessionService(
                 sessionPath = file.path,
             )
         }
-        if (unrelated > 0) warnings += "Ignored $unrelated Claude session(s) belonging to other projects."
+        if (restrictToProject && unrelated > 0) {
+            warnings += "Ignored $unrelated Claude session(s) belonging to other projects."
+        }
         return ClaudeSessionsResult(sessions, warnings.distinct())
     }
 

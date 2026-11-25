@@ -2,6 +2,20 @@
 
 # skillops-intellij Changelog
 
+## [1.0.0]
+
+### Added
+
+- Start, resume, and fork Codex and Claude Code sessions from IntelliJ with an editable model picker, session access controls, and a command preview.
+- Browse and search saved Codex and Claude Code memories in a read-only explorer.
+- Review native Codex, Claude Code, and Gemini CLI configuration, set default models, and add narrow routine-command approvals.
+- Review and apply provider-specific safety rules from the Codex, Claude, and Gemini submenus.
+
+### Changed
+
+- Resume Codex and Claude sessions from Run Insights with model and session access controls.
+- Store native configuration backups with private permissions.
+
 ## [0.8.0] - 2026-10-20
 
 ### Fixed

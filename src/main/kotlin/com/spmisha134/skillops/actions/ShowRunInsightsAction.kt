@@ -17,6 +17,7 @@ import com.spmisha134.skillops.insights.run.RunInsightsProgress
 import com.spmisha134.skillops.insights.settings.SkillOpsInsightsSettingsState
 import com.spmisha134.skillops.insights.ui.RunInsightsDialog
 import com.spmisha134.skillops.presentation.NotificationPresenter
+import com.spmisha134.skillops.sessions.service.CodexModelCatalogService
 import java.nio.file.Path
 
 open class ShowRunInsightsAction(
@@ -24,6 +25,8 @@ open class ShowRunInsightsAction(
     private val platformLabel: String = "Codex",
 ) : AnAction() {
     private val formatter = RunInsightsReportFormatter()
+
+    private val modelCatalogService = CodexModelCatalogService()
 
     override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
 
@@ -41,6 +44,8 @@ open class ShowRunInsightsAction(
             object : Task.Modal(project, "Loading $platformLabel sessions", true) {
                 private lateinit var report: SkillOpsRunInsightsReport
 
+                private var catalogModels = emptyList<String>()
+
                 override fun run(indicator: ProgressIndicator) {
                     indicator.isIndeterminate = false
                     indicator.text = "Scanning local $platformLabel sessions…"
@@ -54,10 +59,11 @@ open class ShowRunInsightsAction(
                             if (indicator.isCanceled) throw RunInsightsCanceledException()
                         }
                     })
+                    if (report.platformName == "Codex") catalogModels = modelCatalogService.load(settings).modelNames
                 }
 
                 override fun onSuccess() {
-                    RunInsightsDialog(project, report, formatter).show()
+                    RunInsightsDialog(project, report, formatter, catalogModels = catalogModels).show()
                 }
 
                 override fun onThrowable(error: Throwable) {

@@ -33,18 +33,16 @@ intellijPlatform {
                 <li>Generate optional scripts and assets, plus Codex interface metadata.</li>
                 <li>Validate Codex skills before committing them.</li>
                 <li>Review local Codex, Claude, and Gemini run history, token usage, cache behavior, efficiency, and sessions without skills.</li>
-                <li>Search and resume previous project Codex or Claude sessions in a new IntelliJ terminal.</li>
+                <li>Open, resume, or fork scanned local Codex and Claude sessions from provider-specific Sessions menus.</li>
+                <li>Explore saved Codex and Claude Code memories, inspect native agent settings, and review provider-specific safety rules.</li>
             </ul>
             <p><strong>Private by design:</strong> generation, validation, and session analysis run locally. SkillOps does not upload project files, prompts, session logs, credentials, or analytics.</p>
         """.trimIndent()
         changeNotes = """
             <ul>
-                <li>Reworks Run Insights into a structured metrics table with plain-language explanations.</li>
-                <li>Shows cumulative session usage separately from the latest context or assistant call.</li>
-                <li>Adds Codex rolling rate-limit windows, reset times, plan details, and credit status when recorded.</li>
-                <li>Moves skill generation, validation, and post-copy VFS refreshes off the UI thread to prevent IDE freezes.</li>
-                <li>Adds cancellation while Run Insights sessions are loading.</li>
-                <li>Enables JetBrains Marketplace exception and freeze reporting.</li>
+                <li>Start, resume, and fork Codex and Claude Code sessions from IntelliJ with model and permission options and a command preview.</li>
+                <li>Browse and search saved Codex and Claude Code memories in a read-only explorer.</li>
+                <li>Inspect native Codex, Claude Code, and Gemini CLI settings, and review default-model changes, routine command approvals, and safety rules before applying them.</li>
             </ul>
         """.trimIndent()
 

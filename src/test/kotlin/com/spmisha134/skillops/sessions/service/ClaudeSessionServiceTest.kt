@@ -37,4 +37,47 @@ class ClaudeSessionServiceTest {
         assertTrue(result.sessions.single().skillNames.any { it.equals("reviewer", ignoreCase = true) })
         assertTrue(result.warnings.any { it.contains("Ignored 1 Claude session") })
     }
+
+    @Test
+    fun `empty transcripts cannot appear as fork sources or consume the scan limit`() {
+        val project = temporaryFolder.newFolder("target").toPath()
+        val claudeHome = temporaryFolder.newFolder("empty-transcript-claude").toPath()
+        val sessions = Files.createDirectories(claudeHome.resolve("projects/key"))
+        val valid = sessions.resolve("valid-session.jsonl")
+        Files.writeString(valid, """
+            {"type":"user","sessionId":"valid-session","cwd":"$project","message":{"content":"Existing conversation"}}
+        """.trimIndent())
+        Files.setLastModifiedTime(valid, java.nio.file.attribute.FileTime.fromMillis(1))
+        Files.createFile(sessions.resolve("empty-session.jsonl"))
+
+        val result = ClaudeSessionService().findForkableSessions(
+            project,
+            SkillOpsInsightsSettings(claudeHomePath = claudeHome.toString(), maxSessionsToScan = 1),
+        )
+
+        assertEquals(listOf("valid-session"), result.sessions.map { it.resumeTarget.sessionId })
+    }
+
+    @Test
+    fun `returns sessions from every project when finding fork sources`() {
+        val targetProject = temporaryFolder.newFolder("target").toPath()
+        val sourceProject = temporaryFolder.newFolder("source").toPath()
+        val claudeHome = temporaryFolder.newFolder("fork-claude").toPath()
+        val sessions = Files.createDirectories(claudeHome.resolve("projects/key"))
+        Files.writeString(sessions.resolve("source-session.jsonl"), """
+            {"type":"user","sessionId":"source-session","cwd":"$sourceProject","message":{"content":"Move this work"}}
+        """.trimIndent())
+        Files.writeString(sessions.resolve("target-session.jsonl"), """
+            {"type":"user","sessionId":"target-session","cwd":"$targetProject","message":{"content":"Current work"}}
+        """.trimIndent())
+
+        val result = ClaudeSessionService().findForkableSessions(
+            targetProject,
+            SkillOpsInsightsSettings(claudeHomePath = claudeHome.toString()),
+        )
+
+        assertEquals(2, result.sessions.size)
+        assertTrue(result.sessions.any { it.resumeTarget.workingDirectory == sourceProject })
+        assertTrue(result.warnings.none { it.contains("belonging to other projects") })
+    }
 }

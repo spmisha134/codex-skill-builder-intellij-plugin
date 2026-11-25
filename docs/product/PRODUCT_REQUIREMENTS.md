@@ -4,7 +4,34 @@
 
 SkillOps is an IntelliJ IDEA plugin that creates and validates repository-scoped Codex/OpenAI skills.
 
-The plugin is a deterministic project tool. It does not generate content through an LLM. It creates a correct skill folder structure, renders a small `SKILL.md`, creates required reference files, and validates the skill before reporting success.
+The plugin is a local-first developer tool for creating and validating skills,
+reviewing persistent agent memories, and inspecting native agent configuration.
+It does not generate content through an LLM. It creates a correct skill folder
+structure, renders a small `SKILL.md`, creates required reference files, and
+validates the skill before reporting success.
+
+## 1.1 Agent memory explorer
+
+Codex and Claude Code menus expose **Show Memory**. The shared explorer reads
+provider-recognized persistent local memory files, supports local search and
+filters, shows original content and source metadata, and opens the source in
+IntelliJ. It is read-only; session transcripts, instruction files, and skills are
+not memories.
+
+## 1.2 Agent settings and safety
+
+**Agent Settings & Safety**, available through **Find Action**, provides a compact local overview
+for Codex CLI, Claude Code, and Gemini CLI. It identifies detected CLI versions
+and native configuration locations, summarizes visible configuration categories,
+and offers reviewed workflows for narrow routine-command approvals, native
+default-model values, and safety rules. Each provider submenu in **Tools → SkillOps**
+offers **Safety Rules…** with its supported rules and scopes. Review shows the
+intended restriction, coverage, and activation timing, with the exact configuration
+available on demand. Every change requires
+confirmation, creates an external backup, checks for concurrent source changes,
+and can be reverted when the managed files remain unchanged. Provider-specific
+policy coverage and activation timing must be shown honestly; native agent
+configuration remains the source of truth.
 
 ## 2. Official structure target
 
@@ -106,22 +133,66 @@ User right-clicks a project or folder
 
 ## 7. Functional requirements
 
-### 7.0 Resume session
+### 7.0 New and resume sessions
+
+Codex and Claude menus must expose a `Sessions` submenu containing first-class
+`New`, `Resume`, and `Fork` actions. New must:
+
+- open a provider-specific dialog without scanning session history
+- allow an optional model override and a provider-native permission mode
+- populate Codex model choices from the existing local `models_cache.json`,
+  preserving provider order and falling back to a built-in static list when the
+  cache is missing, empty, oversized, symbolic, or malformed
+- show the project-root working directory, permission explanation, and exact command
+- launch a new IntelliJ terminal tab in the project root after confirmation
+- default to the provider's configured settings when no override is selected
+- label unrestricted or bypass modes as unsafe
+
+Model discovery must not start Codex app-server, invoke a provider CLI, or make a
+network request. The model field must remain editable for identifiers not present
+in the discovered or fallback list.
 
 Resume Session is a provider-specific implementation of one shared user workflow. Both providers must:
 
-- expose a first-class `Resume Session` action under the provider's SkillOps menu
+- expose a first-class `Resume` action under the provider's `Sessions` submenu
 - discover sessions or transcripts from local files only and restrict results to the open project
 - support search by task, skill, session ID, or working directory
 - show the selected task, working directory, last activity, and exact command before resuming
+- provide a permission-mode dropdown and include the selected provider-native flags
+  in the exact resume command
 - open a new IntelliJ terminal tab in the session's working directory, falling back to the project root when it is unavailable
 - provide `Copy Session ID` for a selected session where an ID exists
 - report missing session roots, unreadable files, and malformed records as non-fatal warnings
 - expose contextual resume behavior from the selected Run Insights entry
 
-The Codex menu must expose a first-class `Resume Session` action. It must discover resumable local Codex sessions belonging to the current project and resume the selected session with `codex resume <session-id>`. The session list must prefer the explicit Codex user message over injected project instructions when presenting the task. Codex sessions must support double-click and Enter-key resume from the list.
+The Codex Sessions submenu must expose a first-class `Resume` action. It must discover resumable local Codex sessions belonging to the current project and resume the selected session with `codex resume <session-id>`. The session list must prefer the explicit Codex user message over injected project instructions when presenting the task. Codex sessions must support double-click and Enter-key resume from the list.
 
-Claude Code must provide the equivalent first-class `Resume Session` action. It must discover local Claude transcripts belonging to the current project and resume the selected session with `claude --resume <session-id>`. The dialog must also provide `claude --continue`, Claude's no-argument resume picker, and named sessions through `claude -n <name>`. Claude Run Insights entries must expose the same resume and copy-session-ID actions.
+Codex permission choices must cover restored session settings, workspace access with
+interactive approvals, automatic review of broader-access requests, inspect-only
+access, and explicitly labeled unsafe unrestricted access. Labels and descriptions
+must state the practical effect rather than relying on provider terminology.
+
+The Codex Sessions submenu must also expose **Fork**. Unlike resume,
+fork discovery must include resumable sessions across locally recorded projects
+within the configured session scan limit.
+The dialog must show the source working directory and current target project,
+support the same search, model, and permission choices as resume, and preview
+`codex fork --cd <target-project> <session-id>`. Confirmation must open a new
+IntelliJ terminal in the current project and create a new Codex session without
+continuing or modifying the source session.
+
+Claude Code must provide the equivalent first-class `Resume` action under Sessions. It must discover local Claude transcripts belonging to the current project and resume the selected session with `claude --resume <session-id>`. The dialog must also provide `claude --continue`, Claude's no-argument resume picker, and named sessions through `claude --resume <name>`. Claude Run Insights entries must expose the same resume and copy-session-ID actions.
+
+Claude permission choices must cover restored session settings, manual approvals,
+auto review, accepted edits, plan mode, denied prompts, and explicitly labeled
+unsafe permission bypass. The selected mode must also apply to continue, picker,
+and named-session commands launched from the dialog. User-facing labels must explain
+which changes or commands run automatically and which are blocked or still prompt.
+
+Claude **Fork** must discover resumable transcripts across locally recorded
+projects within the configured scan limit, show source project and current target,
+and launch `claude --resume <session-id> --fork-session` from the current project.
+The fork must receive a new Claude session ID and leave the source session intact.
 
 ### 7.1 Create skill action
 

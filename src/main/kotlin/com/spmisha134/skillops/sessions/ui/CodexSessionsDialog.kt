@@ -12,8 +12,12 @@ import com.intellij.ui.components.JBTextArea
 import com.intellij.openapi.ui.ComboBox
 import com.intellij.ui.table.JBTable
 import com.spmisha134.skillops.presentation.NotificationPresenter
+import com.spmisha134.skillops.sessions.model.CodexModelCatalog
 import com.spmisha134.skillops.sessions.model.CodexSession
+import com.spmisha134.skillops.sessions.model.CodexResumePermissionMode
 import com.spmisha134.skillops.sessions.model.CodexSessionsResult
+import com.spmisha134.skillops.sessions.model.SessionOperation
+import com.spmisha134.skillops.sessions.terminal.CodexForkCommand
 import com.spmisha134.skillops.sessions.terminal.CodexResumeCommand
 import com.spmisha134.skillops.sessions.terminal.CodexSessionTerminalLauncher
 import java.awt.BorderLayout
@@ -41,9 +45,11 @@ class CodexSessionsDialog(
     private val projectRoot: Path,
     private val result: CodexSessionsResult,
     private val launcher: CodexSessionTerminalLauncher = CodexSessionTerminalLauncher(),
+    private val operation: SessionOperation = SessionOperation.RESUME,
+    modelCatalog: CodexModelCatalog = CodexModelCatalog.fallback(),
 ) : DialogWrapper(project) {
     private val searchField = JBTextField()
-    private val tableModel = SessionTableModel(result.sessions)
+    private val tableModel = SessionTableModel(result.sessions, operation)
     private val table = JBTable(tableModel)
     private val copyButton = JButton("Copy Session ID")
     private val detailsArea = JBTextArea(6, 80).apply {
@@ -51,25 +57,26 @@ class CodexSessionsDialog(
         lineWrap = true
         wrapStyleWord = true
     }
-    private val modelOverride = ComboBox<String>().apply {
+    private val modelOverride = SessionModelOptions.comboBox(
+        SessionModelOptions.options(modelCatalog.modelNames + result.sessions.mapNotNull { it.resumeTarget.modelName }),
+    ) { updateDetails() }
+    private val permissionMode = ComboBox<ResumePermissionOption<CodexResumePermissionMode>>().apply {
+        model = javax.swing.DefaultComboBoxModel(ResumePermissionOptions.codex)
         addActionListener { selectedSession()?.let { detailsArea.text = formatDetails(it) } }
     }
 
     init {
-        title = "Codex Sessions"
-        setOKButtonText("Resume Session")
-        modelOverride.model = javax.swing.DefaultComboBoxModel(
-            arrayOf(DEFAULT_MODEL_OPTION) + result.sessions.mapNotNull { it.resumeTarget.modelName }.distinct().toTypedArray()
-        )
-        modelOverride.isEditable = false
+        title = if (operation == SessionOperation.FORK) "Fork Codex Session" else "Codex Sessions"
+        setOKButtonText(if (operation == SessionOperation.FORK) "Fork Session" else "Resume Session")
         init()
         table.selectionModel.selectionMode = ListSelectionModel.SINGLE_SELECTION
         table.autoCreateRowSorter = true
         table.columnModel.getColumn(0).preferredWidth = 145
-        table.columnModel.getColumn(1).preferredWidth = 90
-        table.columnModel.getColumn(2).preferredWidth = 420
-        table.columnModel.getColumn(3).preferredWidth = 110
-        table.columnModel.getColumn(4).preferredWidth = 90
+        table.columnModel.getColumn(1).preferredWidth = 140
+        table.columnModel.getColumn(2).preferredWidth = 90
+        table.columnModel.getColumn(3).preferredWidth = 360
+        table.columnModel.getColumn(4).preferredWidth = 110
+        table.columnModel.getColumn(5).preferredWidth = 90
         if (table.rowCount > 0) table.setRowSelectionInterval(0, 0)
         table.selectionModel.addListSelectionListener { updateActions() }
         table.addMouseListener(object : MouseAdapter() {
@@ -104,9 +111,15 @@ class CodexSessionsDialog(
             add(JBPanel<JBPanel<*>>(BorderLayout(0, 4)).apply {
                 add(JBLabel("Selected session:"), BorderLayout.NORTH)
                 add(JBPanel<JBPanel<*>>(BorderLayout(0, 4)).apply {
-                    add(JBPanel<JBPanel<*>>(BorderLayout(8, 0)).apply {
-                        add(JBLabel("Model to use:"), BorderLayout.WEST)
-                        add(modelOverride, BorderLayout.CENTER)
+                    add(JBPanel<JBPanel<*>>(java.awt.GridLayout(2, 1, 0, 4)).apply {
+                        add(JBPanel<JBPanel<*>>(BorderLayout(8, 0)).apply {
+                            add(JBLabel("Model to use:"), BorderLayout.WEST)
+                            add(modelOverride, BorderLayout.CENTER)
+                        })
+                        add(JBPanel<JBPanel<*>>(BorderLayout(8, 0)).apply {
+                            add(JBLabel("Session access:"), BorderLayout.WEST)
+                            add(permissionMode, BorderLayout.CENTER)
+                        })
                     }, BorderLayout.NORTH)
                     add(JBScrollPane(detailsArea), BorderLayout.CENTER)
                 }, BorderLayout.CENTER)
@@ -124,12 +137,17 @@ class CodexSessionsDialog(
     override fun doOKAction() {
         val session = selectedSession() ?: return
         try {
-            launcher.resume(project, session.resumeTarget.copy(modelName = selectedModel()), projectRoot)
+            val target = session.resumeTarget.copy(modelName = selectedModel())
+            if (operation == SessionOperation.FORK) {
+                launcher.fork(project, target, projectRoot, selectedPermissionMode())
+            } else {
+                launcher.resume(project, target, projectRoot, selectedPermissionMode())
+            }
             close(OK_EXIT_CODE)
         } catch (error: Throwable) {
             NotificationPresenter.showError(
                 project,
-                "Could not resume Codex session: ${error.message ?: error.javaClass.simpleName}",
+                "Could not ${operation.verb()} Codex session: ${error.message ?: error.javaClass.simpleName}",
             )
         }
     }
@@ -150,9 +168,14 @@ class CodexSessionsDialog(
         val hasSelection = session != null
         isOKActionEnabled = hasSelection
         copyButton.isEnabled = hasSelection
-        modelOverride.selectedItem = session?.resumeTarget?.modelName ?: DEFAULT_MODEL_OPTION
         modelOverride.isEnabled = hasSelection
-        detailsArea.text = session?.let(::formatDetails) ?: "Select a session to see its task and resume command."
+        permissionMode.isEnabled = hasSelection
+        updateDetails()
+    }
+
+    private fun updateDetails() {
+        detailsArea.text = selectedSession()?.let(::formatDetails)
+            ?: "Select a session to see its task and ${operation.verb()} command."
         detailsArea.caretPosition = 0
     }
 
@@ -167,24 +190,72 @@ class CodexSessionsDialog(
             }
         }
         appendLine()
-        appendLine("Working directory:")
-        appendLine(session.resumeTarget.workingDirectory ?: projectRoot)
+        if (operation == SessionOperation.FORK) {
+            appendLine("Source project:")
+            appendLine(sourceProjectName(session.resumeTarget.workingDirectory))
+            appendLine()
+        }
+        appendLine(if (operation == SessionOperation.FORK) "Source working directory:" else "Working directory:")
+        appendLine(session.resumeTarget.workingDirectory ?: "(Not recorded)")
+        if (operation == SessionOperation.FORK) {
+            appendLine()
+            appendLine("Target project:")
+            appendLine(projectRoot.toAbsolutePath().normalize())
+        }
         session.resumeTarget.modelName?.let {
             appendLine()
             appendLine("Model:")
             appendLine(it)
         }
         appendLine()
+        appendLine("What this allows:")
+        appendLine(selectedPermissionOption().description)
+        appendLine()
         appendLine("Command:")
-        append(CodexResumeCommand.build(session.resumeTarget.sessionId, selectedModel()))
+        append(
+            if (operation == SessionOperation.FORK) {
+                CodexForkCommand.build(
+                    session.resumeTarget.sessionId,
+                    projectRoot,
+                    selectedModel(),
+                    selectedPermissionMode(),
+                )
+            } else {
+                CodexResumeCommand.build(
+                    session.resumeTarget.sessionId,
+                    selectedModel(),
+                    selectedPermissionMode(),
+                )
+            },
+        )
     }
 
     private fun selectedModel(): String? =
-        (modelOverride.selectedItem as? String)?.takeUnless { it == DEFAULT_MODEL_OPTION }
+        SessionModelOptions.selectedModel(modelOverride)
 
-    private class SessionTableModel(private val allSessions: List<CodexSession>) : AbstractTableModel() {
+    private fun selectedPermissionOption(): ResumePermissionOption<*> =
+        permissionMode.selectedItem as? ResumePermissionOption<*>
+            ?: ResumePermissionOptions.codex.first()
+
+    private fun selectedPermissionMode(): CodexResumePermissionMode =
+        selectedPermissionOption().mode as? CodexResumePermissionMode
+            ?: CodexResumePermissionMode.RESTORE_SESSION
+
+    private fun SessionOperation.verb(): String = name.lowercase()
+
+    private class SessionTableModel(
+        private val allSessions: List<CodexSession>,
+        operation: SessionOperation,
+    ) : AbstractTableModel() {
         private var sessions = allSessions
-        private val columns = arrayOf("Updated", "Session", "Task", "Skill", "Tokens")
+        private val columns = arrayOf(
+            "Updated",
+            if (operation == SessionOperation.FORK) "Source Project" else "Project",
+            "Session",
+            "Task",
+            "Skill",
+            "Tokens",
+        )
 
         override fun getRowCount(): Int = sessions.size
         override fun getColumnCount(): Int = columns.size
@@ -195,9 +266,10 @@ class CodexSessionsDialog(
             val session = sessions[rowIndex]
             return when (columnIndex) {
                 0 -> DATE_FORMAT.format(Instant.ofEpochMilli(session.lastModifiedMs).atZone(ZoneId.systemDefault()))
-                1 -> session.resumeTarget.sessionId.take(8)
-                2 -> session.title ?: "(No task summary)"
-                3 -> session.skillNames.joinToString().ifBlank { "No skill" }
+                1 -> sourceProjectName(session.resumeTarget.workingDirectory)
+                2 -> session.resumeTarget.sessionId.take(8)
+                3 -> session.title ?: "(No task summary)"
+                4 -> session.skillNames.joinToString().ifBlank { "No skill" }
                 else -> session.totalTokens?.let { "%,d".format(it) } ?: "—"
             }
         }
@@ -220,7 +292,9 @@ class CodexSessionsDialog(
     }
 
     companion object {
-        private const val DEFAULT_MODEL_OPTION = "Use configured default"
         private val DATE_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+
+        private fun sourceProjectName(path: Path?): String =
+            path?.fileName?.toString()?.takeIf(String::isNotBlank) ?: path?.toString() ?: "Unknown"
     }
 }

@@ -92,7 +92,7 @@ Before uploading a release candidate:
 3. Restart the IDE when requested.
 4. Open a disposable repository and verify Codex, Claude, and Gemini skill creation.
 5. Run a Codex skill and confirm its run history, invocation command, token usage, and efficiency metrics.
-6. Open `Tools → SkillOps → Codex → Resume Session`, verify the explicit user request is shown, and resume it in a new terminal.
+6. Open `Tools → SkillOps → Codex → Sessions → Resume`, verify the explicit user request is shown, and resume it in a new terminal.
 7. Resume a selected session from Codex Run Insights and confirm the dialog closes and the terminal receives focus.
 8. Confirm the IDE log contains no `Plugin 'SkillOps' failed to load` or `Cannot load com.spmisha134.skillops` errors.
 
@@ -202,7 +202,7 @@ Before creating a release:
 - [ ] Copy Skills converts a skill between two platforms and preserves supporting files
 - [ ] Copy Skills prompts with replace, rename, and skip only when the target already exists
 - [ ] `Tools → SkillOps → Codex → Show Run Insights` works
-- [ ] `Tools → SkillOps → Codex → Resume Session` shows the real user request and resumes the selected session
+- [ ] `Tools → SkillOps → Codex → Sessions → Resume` shows the real user request and resumes the selected session
 - [ ] Run Insights resumes the selected Codex session, closes, and focuses the terminal
 - [ ] `Validate SkillOps` action works
 - [ ] Generated skill is created under `.agents/skills/<skill-name>/`

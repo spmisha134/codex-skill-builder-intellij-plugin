@@ -1,251 +1,142 @@
-SkillOps Plugin
-=================
+# SkillOps for IntelliJ IDEA
 
 [![Build Status](https://github.com/spmisha134/skillOps-intellij/actions/workflows/build.yml/badge.svg)](https://github.com/spmisha134/skillOps-intellij/actions/workflows/build.yml?query=branch%3Amaster)
 [![JetBrains Marketplace](https://img.shields.io/jetbrains/plugin/v/32994-skillops.svg?label=JetBrains%20Marketplace)](https://plugins.jetbrains.com/plugin/32994-skillops)
 
-SkillOps is an IntelliJ IDEA plugin that creates repository-scoped skills for Codex, Claude Code, and Gemini CLI.
-It generates platform-specific skill directories, keeps `SKILL.md` focused, and writes supporting references, scripts, and assets. Codex, Claude, and Gemini runs can also be reviewed with local run insights.
+SkillOps brings repository skills, local session history, run metrics, saved memories, and native agent settings into IntelliJ IDEA. It works with Codex, Claude Code, and Gemini CLI.
 
-SkillOps works locally and does not upload project files, prompts, session logs, credentials, or analytics.
+## Local operation and network access
 
-![SkillOps Run Insights](docs/images/skillops-run-insights.png)
+Skill generation, validation, copying, Run Insights, Memory Explorer, and configuration editing use local files. SkillOps requires no account, API key, or remote service for these features. IntelliJ supplies the Terminal plugin. New, Resume, and Fork launch your installed Codex or Claude CLI, whose sign-in and network requirements depend on its configuration.
 
-SkillOps also reports Codex sessions that did not invoke a skill. These appear under `No skill`, while the Run dropdown provides the timestamped history for each separate session.
+IntelliJ can send SkillOps error and freeze diagnostics to JetBrains when you submit a report or enable automatic reporting in the IDE. [JetBrains error reporting](https://plugins.jetbrains.com/docs/marketplace/error-handler.html)
 
-![SkillOps analytics for a session without a skill](docs/images/skillops-no-skill-run-insights.png)
+## Install
 
-Useful links
-------------
+SkillOps supports IntelliJ IDEA 2024.2 and newer. In **Settings → Plugins → Marketplace**, search for **SkillOps** and install it. [SkillOps on JetBrains Marketplace](https://plugins.jetbrains.com/plugin/32994-skillops)
 
-- [Product requirements](docs/product/PRODUCT_REQUIREMENTS.md)
-    - Defines the user workflow, generated skill structure, and out-of-scope product behavior.
-- [Architecture](docs/architecture/ARCHITECTURE.md)
-    - Documents package boundaries between IntelliJ integration, generation, insights, and presentation.
-- [Development and publishing runbook](docs/development/RUNBOOK.md)
-    - Describes local verification, packaging, release, signing, and Marketplace publication steps.
-- [SkillOps on JetBrains Marketplace](https://plugins.jetbrains.com/plugin/32994-skillops)
-    - Install the latest public release and view compatibility information.
+To try a local build, choose **Settings → Plugins → gear icon → Install Plugin from Disk…** and select the ZIP from `build/distributions/`. Restart IntelliJ if prompted.
 
-How to install
---------------
+## Find a command
 
-Install SkillOps directly from JetBrains Marketplace using the IDE preferences:
+Open **Tools → SkillOps** in an IntelliJ project. The provider submenus contain these actions.
 
-```text
-IntelliJ IDEA
-→ Settings/Preferences
-→ Plugins
-→ Marketplace
-→ Search for "SkillOps"
-→ Install
-```
+| Action | Codex | Claude | Gemini |
+| --- | --- | --- | --- |
+| **Create Skill** | ✓ | ✓ | ✓ |
+| **Sessions → New, Resume, Fork** | ✓ | ✓ | |
+| **Show Run Insights** | ✓ | ✓ | ✓ |
+| **Show Memory** | ✓ | ✓ | |
+| **Safety Rules…** | ✓ | ✓ | ✓ |
 
-You can also open the [public SkillOps Marketplace page](https://plugins.jetbrains.com/plugin/32994-skillops).
+**Copy Skills** is directly under **Tools → SkillOps**. Use IntelliJ’s **Find Action** to open **Agent Settings & Safety**, the shared configuration overview.
 
-How to use
-----------
+![The SkillOps provider menu with Codex selected](docs/images/skillops-tools-menu.png)
 
-Create a skill from the IntelliJ project view:
+## Create, validate, and copy skills
 
-```text
-Tools
-→ SkillOps
-→ Codex, Claude, or Gemini
-→ Create Skill
-```
+1. Open the provider’s **Create Skill** action and enter a skill name and description. For Codex, you can also right-click a folder in the Project view and choose **New → Create Skill**.
+2. Review the generated `SKILL.md` and its supporting references. SkillOps creates skills in `.agents/skills/` for Codex, `.claude/skills/` for Claude Code, and `.gemini/skills/` for Gemini CLI. Codex skills also include `agents/openai.yaml`.
+3. To recheck an existing Codex skill, right-click its folder in the Project view and choose **Validate SkillOps**.
 
-The plugin creates the selected platform's project skill directory (`.agents/skills/` for Codex, `.claude/skills/` for Claude, or `.gemini/skills/` for Gemini). A Codex skill contains:
+To reuse a skill with another agent, open **Tools → SkillOps → Copy Skills**. Pick a source and target provider, select the skills, and confirm. SkillOps preserves supporting files, adjusts provider-specific metadata, and validates the converted skills. For a name conflict, choose **Replace**, **Rename**, or **Skip**.
 
-```text
-.agents/
-  skills/
-    <skill-name>/
-      SKILL.md
-      references/
-        instructions.md
-        validation.md
-        examples.md
-      scripts/
-      assets/
-      agents/
-        openai.yaml
-```
+## Start, resume, and fork sessions
 
-Review token usage and efficiency after a Codex run:
+Open **Tools → SkillOps → Codex → Sessions** or **Tools → SkillOps → Claude → Sessions**. Each action opens a terminal tab for the selected CLI.
 
-```text
-Tools
-→ SkillOps
-→ Codex
-→ Show Run Insights
-```
+### New starts a fresh conversation
 
-Resume a previous project Codex session in a new IntelliJ terminal:
+Use **New** when starting a separate task, such as reviewing a module for the first time. The dialog uses the current project root as the working directory.
 
-```text
-Tools
-→ SkillOps
-→ Codex
-→ Resume Session
-```
+1. Choose a suggested model or type a model ID. Leave **No model override** selected to let the CLI choose.
+2. Use the provider’s defaults or choose the access you want for this session. For an initial review, Codex offers its inspect-only mode and Claude offers plan mode.
+3. Confirm the working directory and read the command preview. Choose **Start New Session** to launch it.
 
-Search by task, skill, session ID, or working directory, then double-click a session or select **Resume Session**. The dialog shows the matched project, working directory, last activity time, and exact `codex resume` command before opening it in a new terminal tab. Run Insights also provides **Resume Session** and **Copy Session ID** actions for the selected Codex run.
+### Resume continues an existing conversation
 
-![Search and resume a Codex session](docs/images/resume-sessions.png)
+Use **Resume** to pick up a task you already started in the current project. For example, search for `login` to find yesterday’s login investigation and continue with the context already in that conversation.
 
-Claude Code has the same action, including `claude --resume <session-id>`, `claude --continue`, and Claude's session picker, under:
+1. Search by task, skill, session ID, or working directory. Use the task summary and last activity to identify your session.
+2. Review the recorded directory and the launch command. The terminal opens in that directory when it is available, with the current project root as a fallback.
+3. Choose **Resume Session**, or use **Copy Session ID** if you need the identifier elsewhere.
 
-```text
-Tools
-→ SkillOps
-→ Claude
-→ Resume Session
+Claude also offers **Continue Most Recent** for the latest session, **Open Claude Session Picker** to choose from the CLI, and **Resume Named Session** when you know the name. The model and permission selections apply to these actions too.
 
-The Claude session dialog also supports searching by task, skill, session ID, or working directory. Named sessions can be resumed with `claude -n <name>`.
-→ Show Run Insights
-```
+### Fork starts a separate conversation with existing context
 
-Gemini CLI run insights are available under:
+Use **Fork** to try a second approach or bring a previous investigation into another project. For example, open the project where you want to work, then find a related session from another project and continue from its context in a separate conversation. SkillOps searches the local history it scans across projects.
 
-```text
-Tools
-→ SkillOps
-→ Gemini
-→ Show Run Insights
-```
+Check the **source working directory** to confirm which session supplies the context and the **target project** to confirm where the terminal will open. Review the command and choose **Fork Session**. The provider creates a separate session. You can resume the source session independently.
 
-Copy and convert repository skills between supported platforms:
+### Model and permission choices
 
-```text
-Tools
-→ SkillOps
-→ Copy Skills
-→ choose source and target platforms
-→ select skills
-→ Copy
-```
+Codex suggests models from its local model cache when available. Claude suggests CLI aliases and models seen in local sessions. Changing the model picker sets an override for the launch command. **Change Default Model** in the shared settings overview edits the provider configuration for future launches.
 
-The copy flow preserves supporting files, applies target-specific metadata, validates the converted skill, and offers replace, rename, or skip handling for existing target skills.
+The permission description tells you what the selected mode allows. Depending on the provider, options include inspection or planning, interactive approvals, and automatic review. Resume and Fork offer **Continue with saved settings**. Review the permission description and the command preview before launching.
 
-![Copy skills between Codex, Claude, and Gemini](docs/images/copy-skills.png)
+## Review run insights
 
-Open the IntelliJ **Tools** menu and follow the nested SkillOps and Codex menus:
+Open **Show Run Insights** under Codex, Claude, or Gemini. Select a skill or session group, then choose a recorded run to review its usage, activity, and available prompts and warnings. Codex runs without a detected skill appear under **No skill**.
 
-![Open Codex Run Insights from the IntelliJ Tools menu](docs/images/skillops-tools-menu.png)
+- **Codex** shows cumulative usage, the latest context, context capacity, and recorded rate-limit windows, reset times, plan, and credits when available.
+- **Claude** shows input, output, cache reads, cache creation, and tool and search activity. Usage includes recorded subagent calls.
+- **Gemini** shows recorded token categories, tool and search activity, and explicit skill activations when available.
 
-Run insights scan recent Codex JSONL sessions from the configured Codex home and show cumulative and latest-context token details, context capacity, repository/search activity, rate-limit windows and reset times, plan and credit status, and session-size warnings. Skill runs are grouped by skill name; ordinary project sessions remain available under `No skill`, with separate timestamped history entries.
+For a resumable Codex or Claude run, select a model and permission mode and choose **Resume Session** directly from the Run Insights dialog. You can also choose **Copy Session ID**. Search IntelliJ Settings for **SkillOps Insights** to change provider home paths or the maximum number of sessions scanned.
 
-Claude run insights scan `~/.claude/projects` (or the configured Claude home), aggregate distinct assistant-call usage, merge subagent transcripts into their parent session, and show input, output, cache-read, cache-creation, tool, and search metrics. Reasoning-token and rate-limit fields are omitted because normal Claude transcripts do not expose them.
+![Codex Run Insights showing sample token metrics, prompts, and session controls](docs/images/codex-run-insights.png)
 
-Gemini run insights scan `~/.gemini/tmp/<project>/chats`, use `.project_root` for exact repository matching, and show recorded total, input, output, cached, thought, and tool tokens together with structured tool/search activity. Gemini's `activate_skill` tool provides explicit skill attribution when present.
+## Browse saved memories
 
-Questions and Feedback?
------------------------
+Open **Show Memory** under Codex or Claude to see guidance the agent saved for future sessions. If Claude keeps suggesting an old test command, search for that command here to see whether a saved note mentions it and where the note came from.
 
-Use [GitHub Issues](https://github.com/spmisha134/skillOps-intellij/issues) for bugs, workflow problems, and feature requests.
+1. Search by name, content, project, or source. The explorer starts with the provider you chose. Switch to **All agents** to search both.
+2. Use the project and scope filters to narrow the list. Codex memory appears with **Global** scope. Claude’s standard auto-memory appears with **Project** scope. Entries whose scope cannot be determined appear under **Unknown**.
+3. Select a row to read the excerpt and check its source. Choose **Open Source** to inspect the full file in IntelliJ. The explorer is read-only. Use **Refresh** to pick up changes made on disk.
 
-When reporting a problem, include:
+![Agent Memory Explorer showing sample Claude Code memories and a saved guidance preview](docs/images/skillops-memory-explorer.png)
 
-- IntelliJ IDEA version
-- SkillOps version
-- operating system
-- steps to reproduce
-- expected and actual behavior
+## Review agent settings and safety rules
 
-Contributing
-------------
+### Safety Rules sets restrictions in the selected agent
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow and pull-request checklist. Before contributing, read:
+Open **Tools → SkillOps**, choose **Codex**, **Claude**, or **Gemini**, then select **Safety Rules…**. Use it to restrict an action you want to handle yourself. For example, choose **No Git Push** if you want the agent to work locally and leave publishing commits to you. In Claude, **Protected Files** can restrict edits to a project file such as `release/checklist.md` through its file tools.
 
-- [AGENTS.md](AGENTS.md)
-- [Product requirements](docs/product/PRODUCT_REQUIREMENTS.md)
-- [Architecture](docs/architecture/ARCHITECTURE.md)
+| Rule | What it covers |
+| --- | --- |
+| **No Git Push** | Matching `git push` commands. |
+| **No Destructive Git** | Selected commands, including `git reset --hard`, `git clean`, and `git restore`. The review lists the command prefixes. |
+| **Custom Restriction** | A literal command prefix you supply, such as `npm publish`. |
+| **Protected Files** and **Protected Directories** | Edit and write operations on selected project paths through Claude’s file tools. |
+| **Sensitive Files** | Read, edit, and write operations on selected project files through Claude’s file tools. |
 
-Keep pull requests focused. Include what changed, why it changed, and how it was verified.
+1. Choose a **Rule** and **Scope**. When available, **Current project** writes project configuration and **User settings** writes user-level configuration. Gemini’s rule editor uses user scope. Claude’s path rules use project scope and take project-relative paths.
+2. Choose **Review Rule**. **Coverage** explains which actions the rule matches, and **Activation** tells you when it takes effect. **Show Native Details** reveals the destination and exact entries.
+3. Choose **Apply Rule** to write the reviewed change. The review indicates **Next session** for Codex and Gemini and **Permission settings reload automatically** for Claude.
 
-How to build
-------------
+Codex command rules cover matching commands that request execution outside its sandbox. Claude command rules cover its Bash tool. Claude path rules cover its file tools, and shell commands and MCP tools can still access those paths. Gemini command rules cover its shell tool in supported policy modes, with administrator rules taking precedence.
+
+![Codex Safety Rules dialog showing No Git Push and Current project scope](docs/images/skillops-safety-rules.png)
+
+### Agent Settings & Safety shows shared configuration
+
+Open **Find Action → Agent Settings & Safety** and select an agent to see its detected CLI and configuration sources. **Reduce Approval Prompts Safely** proposes a narrow approval for a command you routinely approve. Under **More…**, use **Change Default Model** to review a persistent model setting or **Revert Last SkillOps Change** to undo an eligible change. SkillOps asks for confirmation before writing, backs up existing configuration, and checks for changes since review.
+
+## Build and test locally
+
+Use JDK 21 and the included Gradle wrapper. Import the repository as a Gradle project if you’re developing in IntelliJ.
 
 ```bash
-./gradlew buildPlugin
+./gradlew check buildPlugin verifyPlugin
 ```
 
-Note that the above won't run tests and checks. To do that too, run:
+The current development version is `1.0.0`. The local package is `build/distributions/skillops-intellij-1.0.0.zip`. For an interactive smoke test, run `./gradlew runIde` on the development target or `./gradlew runIdeOldest` on IntelliJ IDEA 2024.2.5. Verify the provider menu paths in a disposable project, including a session terminal launch, a memory preview, and a safety rule review.
 
-```bash
-./gradlew check buildPlugin
-```
+Release and publishing steps are in the [development runbook](docs/development/RUNBOOK.md). For contributions, see the [contribution guide](CONTRIBUTING.md), [agent guide](AGENTS.md), [product requirements](docs/product/PRODUCT_REQUIREMENTS.md), and [architecture](docs/architecture/ARCHITECTURE.md).
 
-For the complete list of tasks, see:
+## Feedback and license
 
-```bash
-./gradlew tasks
-```
-
-How to run UI tests
--------------------
-
-This project does not currently include UI integration tests.
-
-Manual IDE verification is done with:
-
-```bash
-./gradlew runIde
-```
-
-Then verify:
-
-```text
-Tools → SkillOps → Codex → Create Skill
-Tools → SkillOps → Claude → Create Skill
-Tools → SkillOps → Claude → Show Run Insights
-Tools → SkillOps → Gemini → Create Skill
-Tools → SkillOps → Gemini → Show Run Insights
-Tools → SkillOps → Codex → Show Run Insights
-Tools → SkillOps → Codex → Resume Session
-Tools → SkillOps → Copy Skills
-```
-
-How to develop in IntelliJ
---------------------------
-
-Import the project as a Gradle project using JDK 21.
-
-Whenever you change a Gradle setting, for example `build.gradle.kts`, `settings.gradle.kts`, or `gradle.properties`, refresh all Gradle projects from the Gradle toolbar.
-
-To run an IntelliJ instance with the plugin installed:
-
-```bash
-./gradlew runIde
-```
-
-`runIde` launches the latest stable development target, IntelliJ IDEA 2025.2.6.2. To manually check the oldest supported IDE instead:
-
-```bash
-./gradlew runIdeOldest
-```
-
-The plugin still compiles and runs its unit tests against IntelliJ IDEA 2024.2.5 so newer APIs cannot be used accidentally.
-
-Plugin Verification
--------------------
-
-The project uses the IntelliJ Platform Gradle Plugin verification tasks.
-To run local verification:
-
-```bash
-./gradlew check
-./gradlew verifyPlugin
-```
-
-Release
--------
-
-The current release candidate is `0.4.0`.
-Release steps, signing requirements, and Marketplace publication notes are maintained in [docs/development/RUNBOOK.md](docs/development/RUNBOOK.md).
-
-License
--------
+When reporting a problem, include your IntelliJ and SkillOps versions, operating system, reproduction steps, and expected and actual behavior. [GitHub Issues](https://github.com/spmisha134/skillOps-intellij/issues)
 
 Licensed under the [Apache License, Version 2.0](LICENSE).

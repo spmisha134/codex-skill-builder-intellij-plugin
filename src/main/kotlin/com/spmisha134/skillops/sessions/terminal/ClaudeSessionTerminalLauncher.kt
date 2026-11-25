@@ -2,21 +2,56 @@ package com.spmisha134.skillops.sessions.terminal
 
 import com.intellij.openapi.project.Project
 import com.intellij.terminal.ui.TerminalWidget
+import com.spmisha134.skillops.sessions.model.ClaudeResumePermissionMode
 import com.spmisha134.skillops.sessions.model.SessionResumeTarget
 import org.jetbrains.plugins.terminal.TerminalToolWindowManager
 import java.nio.file.Files
 import java.nio.file.Path
 
 class ClaudeSessionTerminalLauncher {
-    fun resume(project: Project, target: SessionResumeTarget, projectRoot: Path) =
-        launch(project, target, projectRoot, ClaudeResumeCommand.build(target.sessionId, target.modelName))
+    fun launchNew(project: Project, projectRoot: Path, command: String) =
+        launch(project, null, projectRoot, command, "Claude: New Session")
 
-    fun launch(project: Project, target: SessionResumeTarget?, projectRoot: Path, command: String) {
+    fun resume(
+        project: Project,
+        target: SessionResumeTarget,
+        projectRoot: Path,
+        permissionMode: ClaudeResumePermissionMode = ClaudeResumePermissionMode.RESTORE_SESSION,
+    ) = launch(
+        project,
+        target,
+        projectRoot,
+        ClaudeResumeCommand.build(target.sessionId, target.modelName, permissionMode),
+    )
+
+    fun fork(
+        project: Project,
+        target: SessionResumeTarget,
+        targetProjectRoot: Path,
+        permissionMode: ClaudeResumePermissionMode = ClaudeResumePermissionMode.RESTORE_SESSION,
+    ) = launch(
+        project,
+        null,
+        targetProjectRoot,
+        ClaudeResumeCommand.fork(target.sessionId, target.modelName, permissionMode),
+        "Claude Fork: ${target.sessionId.take(8)}",
+    )
+
+    fun launch(
+        project: Project,
+        target: SessionResumeTarget?,
+        projectRoot: Path,
+        command: String,
+        tabName: String? = null,
+    ) {
         val workingDirectory = target?.workingDirectory?.takeIf(Files::isDirectory)
             ?: projectRoot.toAbsolutePath().normalize()
         val shortId = target?.sessionId?.take(8) ?: "session"
         val terminalManager = TerminalToolWindowManager.getInstance(project)
-        val widget = terminalManager.createCompatibleShellWidget(workingDirectory.toString(), "Claude: $shortId")
+        val widget = terminalManager.createCompatibleShellWidget(
+            workingDirectory.toString(),
+            tabName ?: "Claude: $shortId",
+        )
         terminalManager.toolWindow.activate {
             widget.requestFocus()
             widget.sendCommandToExecute(command)

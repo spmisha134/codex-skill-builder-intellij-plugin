@@ -19,9 +19,22 @@ class CodexSessionService(
         projectRoot: Path,
         settings: SkillOpsInsightsSettings,
         progress: RunInsightsProgress = RunInsightsProgress.NONE,
+    ): CodexSessionsResult = findSessions(projectRoot, settings, progress, restrictToProject = true)
+
+    fun findForkableSessions(
+        targetProjectRoot: Path,
+        settings: SkillOpsInsightsSettings,
+        progress: RunInsightsProgress = RunInsightsProgress.NONE,
+    ): CodexSessionsResult = findSessions(targetProjectRoot, settings, progress, restrictToProject = false)
+
+    private fun findSessions(
+        projectRoot: Path,
+        settings: SkillOpsInsightsSettings,
+        progress: RunInsightsProgress,
+        restrictToProject: Boolean,
     ): CodexSessionsResult {
         val scanResult = scanner.scan(settings)
-        val skills = skillCatalog.discover(projectRoot)
+        val skills = if (restrictToProject) skillCatalog.discover(projectRoot) else emptyList()
         val warnings = scanResult.warnings.toMutableList()
         var unrelated = 0
         var missingMetadata = 0
@@ -36,7 +49,7 @@ class CodexSessionService(
                 accumulator::accept,
             )
             warnings += parseWarnings
-            if (accumulator.projectBelongsToProject() == false) {
+            if (restrictToProject && accumulator.projectBelongsToProject() == false) {
                 unrelated++
                 return@mapIndexedNotNull null
             }
@@ -56,7 +69,9 @@ class CodexSessionService(
             )
         }
 
-        if (unrelated > 0) warnings += "Ignored $unrelated Codex session(s) belonging to other projects."
+        if (restrictToProject && unrelated > 0) {
+            warnings += "Ignored $unrelated Codex session(s) belonging to other projects."
+        }
         if (missingMetadata > 0) warnings += "Ignored $missingMetadata Codex session(s) without a resumable session ID."
         return CodexSessionsResult(sessions, warnings.distinct())
     }

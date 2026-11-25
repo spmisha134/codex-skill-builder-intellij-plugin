@@ -10,14 +10,18 @@ import com.spmisha134.skillops.insights.settings.SkillOpsInsightsSettingsState
 import com.spmisha134.skillops.insights.run.RunInsightsCanceledException
 import com.spmisha134.skillops.insights.run.RunInsightsProgress
 import com.spmisha134.skillops.presentation.NotificationPresenter
+import com.spmisha134.skillops.sessions.model.CodexModelCatalog
 import com.spmisha134.skillops.sessions.model.CodexSessionsResult
 import com.spmisha134.skillops.sessions.service.CodexSessionService
 import com.spmisha134.skillops.sessions.ui.CodexSessionsDialog
+import com.spmisha134.skillops.sessions.service.CodexModelCatalogService
 import java.nio.file.Path
 
 class ResumeCodexSessionAction(
     private val sessionService: CodexSessionService = CodexSessionService(),
 ) : AnAction() {
+    private val modelCatalogService = CodexModelCatalogService()
+
     override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.BGT
 
     override fun update(event: AnActionEvent) {
@@ -34,6 +38,8 @@ class ResumeCodexSessionAction(
             object : Task.Modal(project, "Loading Codex sessions", true) {
                 private lateinit var result: CodexSessionsResult
 
+                private lateinit var catalog: CodexModelCatalog
+
                 override fun run(indicator: ProgressIndicator) {
                     indicator.isIndeterminate = false
                     indicator.text = "Scanning local Codex sessions…"
@@ -47,6 +53,7 @@ class ResumeCodexSessionAction(
                             if (indicator.isCanceled) throw RunInsightsCanceledException()
                         }
                     })
+                    catalog = modelCatalogService.load(settings)
                 }
 
                 override fun onSuccess() {
@@ -54,7 +61,7 @@ class ResumeCodexSessionAction(
                         val details = result.warnings.joinToString("\n").takeIf(String::isNotBlank)
                         NotificationPresenter.showInfo(project, details ?: "No resumable Codex sessions were found for this project.")
                     } else {
-                        CodexSessionsDialog(project, projectRoot, result).show()
+                        CodexSessionsDialog(project, projectRoot, result, modelCatalog = catalog).show()
                     }
                 }
 

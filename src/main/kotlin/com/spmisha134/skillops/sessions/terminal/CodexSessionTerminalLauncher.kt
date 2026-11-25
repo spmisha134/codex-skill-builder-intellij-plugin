@@ -2,13 +2,31 @@ package com.spmisha134.skillops.sessions.terminal
 
 import com.intellij.openapi.project.Project
 import com.intellij.terminal.ui.TerminalWidget
+import com.spmisha134.skillops.sessions.model.CodexResumePermissionMode
 import com.spmisha134.skillops.sessions.model.SessionResumeTarget
 import org.jetbrains.plugins.terminal.TerminalToolWindowManager
 import java.nio.file.Files
 import java.nio.file.Path
 
 class CodexSessionTerminalLauncher {
-    fun resume(project: Project, target: SessionResumeTarget, projectRoot: Path) {
+    fun launchNew(project: Project, projectRoot: Path, command: String) {
+        val terminalManager = TerminalToolWindowManager.getInstance(project)
+        val widget = terminalManager.createCompatibleShellWidget(
+            workingDirectory = projectRoot.toAbsolutePath().normalize().toString(),
+            tabName = "Codex: New Session",
+        )
+        terminalManager.toolWindow.activate {
+            widget.requestFocus()
+            widget.sendCommandToExecute(command)
+        }
+    }
+
+    fun resume(
+        project: Project,
+        target: SessionResumeTarget,
+        projectRoot: Path,
+        permissionMode: CodexResumePermissionMode = CodexResumePermissionMode.RESTORE_SESSION,
+    ) {
         val workingDirectory = target.workingDirectory
             ?.takeIf(Files::isDirectory)
             ?: projectRoot.toAbsolutePath().normalize()
@@ -20,7 +38,35 @@ class CodexSessionTerminalLauncher {
         )
         terminalManager.toolWindow.activate {
             widget.requestFocus()
-            widget.sendCommandToExecute(CodexResumeCommand.build(target.sessionId, target.modelName))
+            widget.sendCommandToExecute(
+                CodexResumeCommand.build(target.sessionId, target.modelName, permissionMode),
+            )
+        }
+    }
+
+    fun fork(
+        project: Project,
+        target: SessionResumeTarget,
+        targetProjectRoot: Path,
+        permissionMode: CodexResumePermissionMode = CodexResumePermissionMode.RESTORE_SESSION,
+    ) {
+        val normalizedTargetRoot = targetProjectRoot.toAbsolutePath().normalize()
+        val shortId = target.sessionId.take(8)
+        val terminalManager = TerminalToolWindowManager.getInstance(project)
+        val widget = terminalManager.createCompatibleShellWidget(
+            workingDirectory = normalizedTargetRoot.toString(),
+            tabName = "Codex Fork: $shortId",
+        )
+        terminalManager.toolWindow.activate {
+            widget.requestFocus()
+            widget.sendCommandToExecute(
+                CodexForkCommand.build(
+                    target.sessionId,
+                    normalizedTargetRoot,
+                    target.modelName,
+                    permissionMode,
+                ),
+            )
         }
     }
 

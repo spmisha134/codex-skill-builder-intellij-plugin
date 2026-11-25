@@ -14,8 +14,13 @@ import com.spmisha134.skillops.insights.presentation.InsightMetric
 import com.spmisha134.skillops.insights.run.SkillOpsRunInsightsReport
 import com.spmisha134.skillops.insights.run.SkillRunInsight
 import com.spmisha134.skillops.presentation.NotificationPresenter
+import com.spmisha134.skillops.sessions.model.ClaudeResumePermissionMode
+import com.spmisha134.skillops.sessions.model.CodexResumePermissionMode
 import com.spmisha134.skillops.sessions.terminal.CodexSessionTerminalLauncher
 import com.spmisha134.skillops.sessions.terminal.ClaudeSessionTerminalLauncher
+import com.spmisha134.skillops.sessions.ui.SessionModelOptions
+import com.spmisha134.skillops.sessions.ui.ResumePermissionOption
+import com.spmisha134.skillops.sessions.ui.ResumePermissionOptions
 import java.awt.BorderLayout
 import java.awt.Dimension
 import java.awt.datatransfer.StringSelection
@@ -31,9 +36,16 @@ class RunInsightsDialog(
     private val formatter: RunInsightsReportFormatter,
     private val terminalLauncher: CodexSessionTerminalLauncher = CodexSessionTerminalLauncher(),
     private val claudeTerminalLauncher: ClaudeSessionTerminalLauncher = ClaudeSessionTerminalLauncher(),
+    catalogModels: List<String> = emptyList(),
 ) : DialogWrapper(project) {
     private var selectedInsight: SkillRunInsight? = null
-    private val modelOverride = ComboBox<String>()
+    private val modelOverride = SessionModelOptions.comboBox(
+        SessionModelOptions.options(
+            catalogModels + (if (report.platformName == "Claude") SessionModelOptions.claudeAliases else emptyList()) +
+                report.insights.flatMap { listOfNotNull(it.resumeTarget?.modelName, it.tokenUsage?.modelName) },
+        ),
+    )
+    private val permissionMode = ComboBox<ResumePermissionOption<*>>()
     private val tokenHelp = JBLabel(
         "Token values describe recorded session usage. Context capacity is approximate and is not account quota.",
     )
@@ -76,12 +88,8 @@ class RunInsightsDialog(
 
     init {
         title = "SkillOps ${report.platformName} Run Insights"
-        modelOverride.model = DefaultComboBoxModel(
-            arrayOf(DEFAULT_MODEL_OPTION) + report.insights.mapNotNull { it.tokenUsage?.modelName ?: it.resumeTarget?.modelName }
-                .distinct()
-                .toTypedArray()
-        )
-        modelOverride.isEditable = false
+        permissionMode.model = DefaultComboBoxModel(permissionOptions().toTypedArray())
+        permissionMode.isEditable = false
         refreshRuns()
         init()
     }
@@ -90,7 +98,9 @@ class RunInsightsDialog(
         JBPanel<JBPanel<*>>(BorderLayout(0, 8)).apply {
             preferredSize = Dimension(1_000, 650)
             add(
-                JBPanel<JBPanel<*>>(java.awt.GridLayout(3, 1, 0, 6)).apply {
+                JBPanel<JBPanel<*>>(
+                    java.awt.GridLayout(if (permissionOptions().isEmpty()) 2 else 4, 1, 0, 6),
+                ).apply {
                     add(JBPanel<JBPanel<*>>(BorderLayout(8, 0)).apply {
                         add(JBLabel("Skill:"), BorderLayout.WEST)
                         add(skillSelector, BorderLayout.CENTER)
@@ -99,10 +109,16 @@ class RunInsightsDialog(
                         add(JBLabel("Run:"), BorderLayout.WEST)
                         add(runSelector, BorderLayout.CENTER)
                     })
-                    add(JBPanel<JBPanel<*>>(BorderLayout(8, 0)).apply {
-                        add(JBLabel("Model:"), BorderLayout.WEST)
-                        add(modelOverride, BorderLayout.CENTER)
-                    })
+                    if (permissionOptions().isNotEmpty()) {
+                        add(JBPanel<JBPanel<*>>(BorderLayout(8, 0)).apply {
+                            add(JBLabel("Model override:"), BorderLayout.WEST)
+                            add(modelOverride, BorderLayout.CENTER)
+                        })
+                        add(JBPanel<JBPanel<*>>(BorderLayout(8, 0)).apply {
+                            add(JBLabel("Session access:"), BorderLayout.WEST)
+                            add(permissionMode, BorderLayout.CENTER)
+                        })
+                    }
                 },
                 BorderLayout.NORTH,
             )
@@ -126,8 +142,8 @@ class RunInsightsDialog(
             ?.index
             ?.let(report.insights::getOrNull)
         selectedInsight = insight
-        modelOverride.selectedItem = insight?.resumeTarget?.modelName ?: insight?.tokenUsage?.modelName ?: DEFAULT_MODEL_OPTION
         modelOverride.isEnabled = insight?.resumeTarget != null
+        permissionMode.isEnabled = insight?.resumeTarget != null && permissionOptions().isNotEmpty()
         val model = metricTable.model as MetricTableModel
         model.rows = insight?.let { formatter.metrics(it, report.platformName) }.orEmpty()
         model.fireTableDataChanged()
@@ -160,12 +176,22 @@ class RunInsightsDialog(
         val projectRoot = project.basePath?.let(Path::of)
             ?: return NotificationPresenter.showError(project, "No project base path is available.")
         try {
-            val model = (modelOverride.selectedItem as? String)?.takeUnless { it == DEFAULT_MODEL_OPTION }
+            val model = SessionModelOptions.selectedModel(modelOverride)
             val targetWithModel = target.copy(modelName = model)
             if (report.platformName == "Claude") {
-                claudeTerminalLauncher.resume(project, targetWithModel, projectRoot)
+                claudeTerminalLauncher.resume(
+                    project,
+                    targetWithModel,
+                    projectRoot,
+                    selectedClaudePermissionMode(),
+                )
             } else {
-                terminalLauncher.resume(project, targetWithModel, projectRoot)
+                terminalLauncher.resume(
+                    project,
+                    targetWithModel,
+                    projectRoot,
+                    selectedCodexPermissionMode(),
+                )
             }
             close(OK_EXIT_CODE)
         } catch (error: Throwable) {
@@ -189,6 +215,20 @@ class RunInsightsDialog(
         if (isEmpty()) append("No additional notes.")
     }
 
+    private fun permissionOptions(): List<ResumePermissionOption<*>> = when (report.platformName) {
+        "Codex" -> ResumePermissionOptions.codex.toList()
+        "Claude" -> ResumePermissionOptions.claude.toList()
+        else -> emptyList()
+    }
+
+    private fun selectedCodexPermissionMode(): CodexResumePermissionMode =
+        ((permissionMode.selectedItem as? ResumePermissionOption<*>)?.mode as? CodexResumePermissionMode)
+            ?: CodexResumePermissionMode.RESTORE_SESSION
+
+    private fun selectedClaudePermissionMode(): ClaudeResumePermissionMode =
+        ((permissionMode.selectedItem as? ResumePermissionOption<*>)?.mode as? ClaudeResumePermissionMode)
+            ?: ClaudeResumePermissionMode.RESTORE_SESSION
+
     private class MetricTableModel(var rows: List<InsightMetric> = emptyList()) : AbstractTableModel() {
         private val columns = arrayOf("Section", "Metric", "Value", "What it means")
         override fun getRowCount(): Int = rows.size
@@ -206,7 +246,4 @@ class RunInsightsDialog(
         override fun toString(): String = label
     }
 
-    companion object {
-        private const val DEFAULT_MODEL_OPTION = "Use configured default"
-    }
 }
