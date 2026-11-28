@@ -47,6 +47,7 @@ class ClaudeRunInsightsServiceTest {
         assertEquals(2, insight.efficiencySummary.toolCallCount)
         assertEquals(1, insight.efficiencySummary.searchCount)
         assertNull(insight.efficiencySummary.reasoningOutputPercent)
+        assertEquals(sessionId, insight.resumeTarget?.sessionId)
     }
 
     @Test
@@ -79,6 +80,26 @@ class ClaudeRunInsightsServiceTest {
         assertEquals(1, report.insights.size)
         assertEquals("current.jsonl", report.latestInsight?.sessionFileName)
         assertTrue(report.warnings.any { it.contains("Ignored 1 Claude session") })
+    }
+
+    @Test
+    fun `reports usage but omits resume when no recorded ID is a UUID`() {
+        val project = temporaryFolder.newFolder("invalid-id-project").toPath()
+        val claudeHome = temporaryFolder.newFolder("invalid-id-claude").toPath()
+        val sessions = Files.createDirectories(claudeHome.resolve("projects/key"))
+        Files.writeString(
+            sessions.resolve("invalid-id.jsonl"),
+            """{"type":"assistant","sessionId":"invalid session ID","cwd":"$project","message":{"id":"msg-1","usage":{"input_tokens":1,"output_tokens":1}}}""",
+        )
+
+        val report = ClaudeRunInsightsService().buildReport(
+            project,
+            SkillOpsInsightsSettings(claudeHomePath = claudeHome.toString()),
+        )
+
+        val insight = report.insights.single()
+        assertEquals(2L, insight.tokenUsage?.totalTokens)
+        assertNull(insight.resumeTarget)
     }
 
     @Test

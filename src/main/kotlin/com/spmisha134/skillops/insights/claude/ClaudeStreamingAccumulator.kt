@@ -3,6 +3,7 @@ package com.spmisha134.skillops.insights.claude
 import com.spmisha134.skillops.insights.parser.RawInsightEvent
 import com.spmisha134.skillops.insights.parser.InsightTimestamp
 import com.spmisha134.skillops.insights.usage.TokenUsage
+import com.spmisha134.skillops.sessions.model.ClaudeSessionId
 import com.spmisha134.skillops.sessions.model.SessionResumeTarget
 import java.nio.file.Path
 
@@ -127,7 +128,9 @@ class ClaudeStreamingAccumulator(
     fun counts(): Pair<Int, Int> = searchCount to toolCallCount
     fun lastActivityMs(): Long? = latestEventTimestampMs
     fun resumeTarget(fileName: String): SessionResumeTarget? {
-        val id = sessionId ?: fileName.removeSuffix(".jsonl").takeIf(String::isNotBlank) ?: return null
+        val id = sessionId?.takeIf(ClaudeSessionId::isValid)
+            ?: fileName.removeSuffix(".jsonl").takeIf(ClaudeSessionId::isValid)
+            ?: return null
         return SessionResumeTarget(id, workingDirectory, modelName)
     }
 

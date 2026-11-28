@@ -2,12 +2,23 @@ package com.spmisha134.skillops.sessions.terminal
 
 import com.spmisha134.skillops.sessions.model.ClaudeResumePermissionMode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class ClaudeResumeCommandTest {
+    private val sessionId = "11111111-1111-4111-8111-111111111111"
+
+    @Test
+    fun `rejects malformed IDs at the terminal boundary`() {
+        for (invalid in listOf("", "1-1-1-1-1", "$sessionId extra", "$sessionId\n", "$sessionId!")) {
+            assertThrows(IllegalArgumentException::class.java) { ClaudeResumeCommand.build(invalid) }
+            assertThrows(IllegalArgumentException::class.java) { ClaudeResumeCommand.fork(invalid) }
+        }
+    }
+
     @Test
     fun `builds Claude resume command variants`() {
-        assertEquals("claude --resume session-123", ClaudeResumeCommand.build("session-123"))
+        assertEquals("claude --resume $sessionId", ClaudeResumeCommand.build(sessionId))
         assertEquals("claude --continue", ClaudeResumeCommand.continueMostRecent())
         assertEquals("claude --resume", ClaudeResumeCommand.chooseSession())
         assertEquals("claude --resume 'my session'", ClaudeResumeCommand.resumeNamed("my session"))
@@ -17,8 +28,8 @@ class ClaudeResumeCommandTest {
     @Test
     fun `adds recorded model when available`() {
         assertEquals(
-            "claude --model 'claude-sonnet-5' --resume session-123",
-            ClaudeResumeCommand.build("session-123", "claude-sonnet-5"),
+            "claude --model 'claude-sonnet-5' --resume $sessionId",
+            ClaudeResumeCommand.build(sessionId, "claude-sonnet-5"),
         )
     }
 
@@ -32,9 +43,9 @@ class ClaudeResumeCommandTest {
     @Test
     fun `forks a Claude session with a new session id`() {
         assertEquals(
-            "claude --model 'claude-sonnet-5' --permission-mode auto --resume session-123 --fork-session",
+            "claude --model 'claude-sonnet-5' --permission-mode auto --resume $sessionId --fork-session",
             ClaudeResumeCommand.fork(
-                "session-123",
+                sessionId,
                 "claude-sonnet-5",
                 ClaudeResumePermissionMode.AUTO_REVIEW,
             ),
@@ -44,9 +55,9 @@ class ClaudeResumeCommandTest {
     @Test
     fun `adds selected Claude permission mode to every resume variant`() {
         assertEquals(
-            "claude --permission-mode auto --resume session-123",
+            "claude --permission-mode auto --resume $sessionId",
             ClaudeResumeCommand.build(
-                "session-123",
+                sessionId,
                 permissionMode = ClaudeResumePermissionMode.AUTO_REVIEW,
             ),
         )
@@ -63,9 +74,9 @@ class ClaudeResumeCommandTest {
             ClaudeResumeCommand.resumeNamed("my session", ClaudeResumePermissionMode.DENY_PROMPTS),
         )
         assertEquals(
-            "claude --dangerously-skip-permissions --resume session-123",
+            "claude --dangerously-skip-permissions --resume $sessionId",
             ClaudeResumeCommand.build(
-                "session-123",
+                sessionId,
                 permissionMode = ClaudeResumePermissionMode.BYPASS_PERMISSIONS,
             ),
         )

@@ -40,6 +40,7 @@ intellijPlatform {
         """.trimIndent()
         changeNotes = """
             <ul>
+                <li>Validate recorded Claude session IDs before using Resume, Fork, or Run Insights to launch a session.</li>
                 <li>Start, resume, and fork Codex and Claude Code sessions from IntelliJ with model and permission options and a command preview.</li>
                 <li>Browse and search saved Codex and Claude Code memories in a read-only explorer.</li>
                 <li>Inspect native Codex, Claude Code, and Gemini CLI settings, and review default-model changes, routine command approvals, and safety rules before applying them.</li>

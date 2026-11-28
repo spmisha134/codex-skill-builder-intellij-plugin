@@ -16,6 +16,10 @@
 - Resume Codex and Claude sessions from Run Insights with model and session access controls.
 - Store native configuration backups with private permissions.
 
+### Security
+
+- Validate recorded Claude session IDs before launching Resume or Fork, including Resume from Run Insights.
+
 ## [0.8.0] - 2026-10-20
 
 ### Fixed

@@ -1,14 +1,17 @@
 package com.spmisha134.skillops.sessions.terminal
 
 import com.spmisha134.skillops.sessions.model.ClaudeResumePermissionMode
+import com.spmisha134.skillops.sessions.model.ClaudeSessionId
 
 object ClaudeResumeCommand {
     fun build(
         sessionId: String,
         modelName: String? = null,
         permissionMode: ClaudeResumePermissionMode = ClaudeResumePermissionMode.RESTORE_SESSION,
-    ): String =
-        "${prefix(modelName, permissionMode)} --resume $sessionId"
+    ): String {
+        require(ClaudeSessionId.isValid(sessionId)) { "Invalid Claude session ID." }
+        return "${prefix(modelName, permissionMode)} --resume $sessionId"
+    }
 
     fun continueMostRecent(
         permissionMode: ClaudeResumePermissionMode = ClaudeResumePermissionMode.RESTORE_SESSION,
@@ -30,8 +33,7 @@ object ClaudeResumeCommand {
         sessionId: String,
         modelName: String? = null,
         permissionMode: ClaudeResumePermissionMode = ClaudeResumePermissionMode.RESTORE_SESSION,
-    ): String =
-        "${prefix(modelName, permissionMode)} --resume $sessionId --fork-session"
+    ): String = "${build(sessionId, modelName, permissionMode)} --fork-session"
 
     private fun prefix(modelName: String?, permissionMode: ClaudeResumePermissionMode): String =
         "claude${modelName?.let { " --model ${ShellArguments.quote(it)}" }.orEmpty()}" +
