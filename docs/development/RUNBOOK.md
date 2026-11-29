@@ -1,239 +1,56 @@
 # Development and Publishing Runbook
 
-This runbook describes how to build, verify, package, and manually publish SkillOps for IntelliJ IDEA.
+## Local development
 
-## 1. Local development
+Use JDK 21 and the checked-in Gradle wrapper. Run these commands from the repository root.
 
-### Run the plugin in a sandbox IDE
+| Task | Command |
+| --- | --- |
+| Compile plugin and test sources | `./gradlew compileKotlin compileTestKotlin` |
+| Run tests and plugin checks | `./gradlew check` |
+| Launch the development sandbox on IntelliJ IDEA 2025.2.6.2 | `./gradlew runIde` |
+| Launch the oldest configured sandbox on IntelliJ IDEA 2024.2.5 | `./gradlew runIdeOldest` |
 
-```bash
-./gradlew runIde
-```
+Sandbox IDE state lives under `build/idea-sandbox/`. Running `./gradlew clean` can remove it.
 
-This launches the latest development target. Use the oldest supported IDE for compatibility-focused manual testing:
+## Prepare a release
 
-```bash
-./gradlew runIdeOldest
-```
+1. Set the release version in [gradle.properties](../../gradle.properties) using semantic versioning.
+2. Update [CHANGELOG.md](../../CHANGELOG.md), add `docs/development/RELEASE_NOTES_<version>.md`, and update the Marketplace `changeNotes` in [build.gradle.kts](../../build.gradle.kts). Update the version and ZIP name in the [README](../../README.md). Use the [1.0.0 release notes](RELEASE_NOTES_1.0.0.md) as an example.
+3. Build and verify the release candidate.
 
-### Run checks
+   ```bash
+   ./gradlew check buildPlugin verifyPlugin
+   ```
 
-```bash
-./gradlew check
-```
+   The ZIP is `build/distributions/skillops-intellij-<version>.zip`. Plugin Verifier checks IntelliJ IDEA Community 2024.2.5, 2024.3.7, 2025.1.7, and 2025.2.6.2 as configured in [build.gradle.kts](../../build.gradle.kts).
 
-### Build the plugin
+The [Build workflow](../../.github/workflows/build.yml) runs on pull requests and pushes to `master`. It uploads the plugin ZIP and verifier reports. Use the locally built and tested ZIP for Marketplace publication.
 
-```bash
-./gradlew buildPlugin
-```
+## Smoke-test the ZIP
 
-The plugin ZIP is generated under:
+In a clean IntelliJ IDEA profile, open **Settings → Plugins → gear icon → Install Plugin from Disk…**, select the release ZIP, and restart if prompted. Open a disposable project and check these workflows with sample data.
 
-```text
-build/distributions/
-```
+- **Create, validate, and copy skills.** Create a skill for each provider and check its `SKILL.md` and references under `.agents/skills/`, `.claude/skills/`, or `.gemini/skills/`. Check that Codex also includes `agents/openai.yaml`. Run **Validate SkillOps** on the Codex skill and use **Copy Skills** to check that conversion preserves supporting files and offers **Replace**, **Rename**, and **Skip** for a name conflict.
+- **Launch sessions.** With the Codex and Claude Code CLIs installed, try **New**, **Resume**, and **Fork** under each provider's **Sessions** menu. Check the model and permission choices, command preview, and terminal working directory. Verify that an invalid recorded Claude session ID cannot launch a terminal command.
+- **Review Run Insights.** Open recorded runs for Codex, Claude, and Gemini and check that usage and activity appear. Resume a Codex or Claude run from the report and confirm the terminal opens.
+- **Review memories and agent settings.** Preview a sample memory and open its source in IntelliJ. Use **Find Action → Agent Settings & Safety** to inspect a provider's configuration. In **Safety Rules…**, preview a rule and check its scope and destination.
+- Check the IDE log for SkillOps load errors. Use sample projects and session details for any Marketplace screenshots.
 
-## 2. Before first release
+## Tag the release
 
-Complete the repository cleanup checklist:
-
-- [ ] Set the Gradle project group in `gradle.properties`
-- [ ] Set the plugin id in `src/main/resources/META-INF/plugin.xml`
-- [ ] Set the plugin name in `src/main/resources/META-INF/plugin.xml`
-- [ ] Set the plugin description in `src/main/resources/META-INF/plugin.xml`
-- [ ] Replace template README content with project-specific documentation
-- [ ] Confirm source package name matches the project
-- [ ] Confirm `./gradlew runIde` works
-- [ ] Confirm `./gradlew check` passes
-- [ ] Confirm `./gradlew buildPlugin` produces a plugin ZIP
-
-## 3. Plugin identity
-
-Recommended values:
-
-```text
-Plugin name: SkillOps
-Repository: skillops-intellij
-Default package: com.spmisha134.skillops
-```
-
-Recommended plugin description:
-
-```text
-Create repository-scoped skills for Codex, Claude Code, and Gemini CLI directly inside IntelliJ IDEA.
-```
-
-## 4. Manual installation from local build
-
-Build the plugin:
+Create an annotated tag from the commit used to build and verify the ZIP. Use the version from `gradle.properties` without a `v` prefix, following the existing tags. Run the commands below from that release commit.
 
 ```bash
-./gradlew buildPlugin
+release_version=$(sed -n 's/^version = //p' gradle.properties)
+git tag -a "$release_version" -m "Release $release_version"
+git push origin "refs/tags/$release_version"
 ```
 
-Install the ZIP manually:
+## Publish to JetBrains Marketplace
 
-```text
-IntelliJ IDEA
-→ Settings/Preferences
-→ Plugins
-→ ⚙️
-→ Install Plugin from Disk...
-→ Select ZIP from build/distributions/
-```
+1. Sign in with access to the [existing SkillOps listing](https://plugins.jetbrains.com/plugin/32994-skillops).
+2. Choose **Upload Update**, select the verified ZIP, and confirm the release channel. Use **Stable** for a public stable release. [JetBrains Marketplace update guide](https://plugins.jetbrains.com/docs/marketplace/plugin-updates.html)
+3. After approval, confirm that the intended version is visible in the listing and available through IntelliJ's Marketplace panel on a compatible IDE.
 
-### Clean-profile verification
-
-Before uploading a release candidate:
-
-1. Start IntelliJ IDEA with a new configuration directory or use a separate clean IDE profile.
-2. Install only the ZIP from `build/distributions/`.
-3. Restart the IDE when requested.
-4. Open a disposable repository and verify Codex, Claude, and Gemini skill creation.
-5. Run a Codex skill and confirm its run history, invocation command, token usage, and efficiency metrics.
-6. Open `Tools → SkillOps → Codex → Sessions → Resume`, verify the explicit user request is shown, and resume it in a new terminal.
-7. Resume a selected session from Codex Run Insights and confirm the dialog closes and the terminal receives focus.
-8. Confirm the IDE log contains no `Plugin 'SkillOps' failed to load` or `Cannot load com.spmisha134.skillops` errors.
-
-Do not use a real project or real session details in Marketplace screenshots. Use a disposable repository and generic skill names.
-
-## 5. Manual first publication
-
-The first JetBrains Marketplace publication must be uploaded manually.
-
-Steps:
-
-1. Build the plugin ZIP.
-
-```bash
-./gradlew buildPlugin
-```
-
-2. Log in to JetBrains Marketplace.
-
-3. Create or select the vendor profile.
-
-4. Upload the plugin ZIP from:
-
-```text
-build/distributions/
-```
-
-5. Complete Marketplace listing:
-
-```text
-Plugin name
-Description
-Version
-Change notes
-Vendor
-License
-Tags
-Compatibility
-Screenshots if available
-```
-
-6. Submit for approval.
-
-## 6. Marketplace ID
-
-After approval, update README badges by replacing:
-
-```text
-MARKETPLACE_ID
-```
-
-with the real plugin ID from JetBrains Marketplace.
-
-## 7. Plugin signing
-
-Plugin signing should be configured before automated publishing.
-
-Required secret values must not be committed to Git:
-
-```text
-CERTIFICATE_CHAIN
-PRIVATE_KEY
-PRIVATE_KEY_PASSWORD
-```
-
-## 8. Deployment token
-
-No JetBrains Marketplace deployment token is required in GitHub because automated publishing is
-disabled. Manual publication uses the Marketplace web interface and the locally built ZIP.
-
-## 9. Automated publishing
-
-Marketplace publishing from GitHub Actions is intentionally disabled. The release workflow is
-manual-only and its publishing job is disabled. Do not add `PUBLISH_TOKEN` or re-enable the job
-unless automated publication is explicitly approved.
-
-Marketplace publication must be performed manually using the ZIP from `build/distributions/`.
-
-The following checklist is retained only as a future review checklist:
-
-Before enabling automated publishing:
-
-- [ ] First manual Marketplace publication completed
-- [ ] Marketplace ID known
-- [ ] README badges updated
-- [ ] Plugin signing secrets configured
-- [ ] Deployment token configured
-- [ ] Release workflow verified
-- [ ] Plugin version updated
-- [ ] Change notes updated
-
-## 10. Release checklist
-
-Before creating a release:
-
-- [ ] Product behavior matches `docs/product/PRODUCT_REQUIREMENTS.md`
-- [ ] Architecture matches `docs/architecture/ARCHITECTURE.md`
-- [ ] Specs are implemented or explicitly deferred
-- [ ] `./gradlew check` passes
-- [ ] `./gradlew buildPlugin` succeeds
-- [ ] `./gradlew verifyPlugin` passes for every configured IDE
-- [ ] Plugin ZIP installs manually
-- [ ] `Tools → SkillOps → Codex → Create Skill` works
-- [ ] `Tools → SkillOps → Claude → Create Skill` works
-- [ ] `Tools → SkillOps → Gemini → Create Skill` works
-- [ ] `Tools → SkillOps → Copy Skills` discovers repository skills
-- [ ] Copy Skills converts a skill between two platforms and preserves supporting files
-- [ ] Copy Skills prompts with replace, rename, and skip only when the target already exists
-- [ ] `Tools → SkillOps → Codex → Show Run Insights` works
-- [ ] `Tools → SkillOps → Codex → Sessions → Resume` shows the real user request and resumes the selected session
-- [ ] Run Insights resumes the selected Codex session, closes, and focuses the terminal
-- [ ] `Validate SkillOps` action works
-- [ ] Generated skill is created under `.agents/skills/<skill-name>/`
-- [ ] Claude skill is created under `.claude/skills/<skill-name>/`
-- [ ] Gemini skill is created under `.gemini/skills/<skill-name>/`
-- [ ] Generated `SKILL.md` is small
-- [ ] Generated reference files are created
-- [ ] Generated `agents/openai.yaml` is created
-- [ ] Generated skill includes instruction discovery for:
-  - `AGENTS.md`
-  - `agents.md`
-  - `CLAUDE.md`
-  - `claude.md`
-  - `GEMINI.md`
-  - `gemini.md`
-
-## 11. Versioning
-
-Use semantic versioning.
-
-Recommended first public version:
-
-```text
-0.1.0
-```
-
-## 12. Do not publish until
-
-- plugin name is final
-- plugin id is final
-- package name is final
-- README is project-specific
-- Marketplace description is project-specific
-- generated plugin works in a sandbox IDE
+The [Marketplace publishing job](../../.github/workflows/release.yml) is disabled. Uploads use the Marketplace web interface and require no GitHub deployment token.
